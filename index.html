@@ -18,12 +18,12 @@ body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset
 .thing.seed{font-size:40px;}
 .thing small{display:block;font-size:12px;background:var(--panel);border-radius:10px;padding:2px 8px;color:var(--text);}
 @keyframes bob{50%{transform:translateY(-14px)}}
-#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);z-index:9;background:var(--panel);padding:10px 18px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;}
+#toast{position:fixed;top:125px;left:50%;transform:translateX(-50%);z-index:9;background:var(--panel);padding:10px 18px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;}
 #toast.on{opacity:1}
 #bar{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;}
 button.btn{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer;}
 button.btn.alt{background:#4b3d86}
-.sheet{position:fixed;inset:0;z-index:8;background:rgba(10,6,25,.88);display:none;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 20px;overflow:auto;}
+.sheet{position:fixed;inset:0;z-index:8;background:rgba(10,6,25,.97);display:none;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 20px;overflow:auto;}
 .sheet.on{display:flex}
 .card{background:var(--panel);border-radius:16px;padding:14px;margin:6px 0;width:100%;max-width:420px;display:flex;align-items:center;gap:12px;}
 .card .em{font-size:44px}
@@ -68,6 +68,7 @@ h3.sh{width:100%;max-width:460px;margin:16px 0 8px}
 .refl{height:64px;overflow:hidden;opacity:.3;margin-top:-4px;pointer-events:none;-webkit-mask-image:linear-gradient(rgba(0,0,0,.9),transparent);mask-image:linear-gradient(rgba(0,0,0,.9),transparent)}
 .refl>div{transform:scaleY(-1);filter:blur(1px)}
 body.nolens .refl{display:none}
+@media (max-width:420px){.pill{padding:6px 9px;font-size:13px}#hud{gap:5px;padding:8px}}
 #lens::before{content:"";position:absolute;inset:-50%;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.22) 46%,rgba(255,255,255,.05) 52%,transparent 58%),linear-gradient(115deg,transparent 68%,rgba(255,255,255,.12) 75%,transparent 82%);animation:sheen 7s linear infinite}
 @keyframes sheen{from{transform:translateX(-40%)}to{transform:translateX(40%)}}
 #lens::after{content:"";position:absolute;inset:12px;border:2px solid rgba(160,220,255,.35);border-radius:30px;box-shadow:inset 0 0 40px rgba(120,200,255,.2),0 0 24px rgba(120,200,255,.2)}
@@ -85,7 +86,8 @@ body.nolens .refl{display:none}
   <div class="pill">🐉 <span id="count">0</span></div>
 </div>
 <div class="pill" id="radar" style="position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:10px;z-index:5;font-size:13px">🧭 Start the camera and allow location to find seed spots</div>
-<div id="dpad" style="display:none;position:fixed;right:12px;bottom:96px;z-index:6;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px">
+<div class="pill" id="modePill" style="display:none;position:fixed;top:calc(88px + env(safe-area-inset-top,0px));left:10px;z-index:5;font-size:12px"></div>
+<div id="dpad" style="display:none;position:fixed;right:12px;bottom:150px;z-index:6;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px">
   <span></span><button class="btn alt" data-d="0,1">▲</button><span></span>
   <button class="btn alt" data-d="-1,0">◀</button><span></span><button class="btn alt" data-d="1,0">▶</button>
   <span></span><button class="btn alt" data-d="0,-1">▼</button><span></span>
@@ -230,8 +232,8 @@ async function startCamera(){
         const st = await navigator.mediaDevices.getUserMedia(c), v = $("cam");
         v.srcObject = st; v.muted = true;
         try { await v.play(); } catch(e){}
-        const f = st.getVideoTracks()[0].getSettings().facingMode;
-        v.style.transform = (f === "environment" || save.settings.mirror === false) ? "" : "scaleX(-1)";
+        const st0 = st.getVideoTracks()[0];
+        v.style.transform = shouldMirror(st0) ? "scaleX(-1)" : "";
         $("startCam").style.display = "none";
         return true;
       } catch(e){}
@@ -251,8 +253,8 @@ function updateHud(){ $("walk").textContent = Math.round(save.walked || 0); $("s
 
 // ---------- 3. Things floating in the world ----------
 function place(el){
-  el.style.left = (10 + Math.random()*70) + "%";
-  el.style.top  = (18 + Math.random()*55) + "%";
+  el.style.left = (10 + Math.random() * Math.max(20, innerWidth - 170)) + "px"; // keeps dragons fully on screen
+  el.style.top  = (18 + Math.random()*50) + "%";
   world.appendChild(el);
 }
 
@@ -262,7 +264,7 @@ function spawnSeed(force){
   b.className = "thing seed"; b.textContent = "🌰";
   b.onclick = () => { b.remove(); sfx("seed"); save.seeds++; persist(); updateHud(); toast("Found a seed! 🌰"); };
   place(b);
-  setTimeout(()=>b.remove(), 7000);
+  setTimeout(()=>b.remove(), 20000);
 }
 
 function spawnDragon(boost){
@@ -275,10 +277,13 @@ function spawnDragon(boost){
   b.onclick = () => { b.remove(); startBattle(type); };
   if (started) sfx("growl");
   place(b);
-  setTimeout(()=>b.remove(), 10000);
+  setTimeout(()=>b.remove(), 30000);
 }
-setInterval(spawnDragon, 30000);
-setTimeout(spawnDragon, 1000);
+let dragonClock = 100; // first dragon ~20 s after you press Play, then one every 2 minutes
+setInterval(() => {
+  if (!started || document.querySelector('.sheet.on')) return; // paused in menus and battles
+  if (++dragonClock >= 120) { dragonClock = 0; spawnDragon(); }
+}, 1000);
 
 // ---------- 4. Battle ----------
 let foe, me, curType, turn = 0;
@@ -425,7 +430,7 @@ function drawDen(){
     p.onclick = () => { save.partner = i; persist(); drawDen(); };
     const col = document.createElement("div"); col.style.cssText = "display:flex;flex-direction:column;gap:6px";
     const sl = document.createElement("button"); sl.className = "btn alt";
-    sl.textContent = "Sell " + sellPrice(d) + "🌰"; sl.onclick = () => sellDragon(i);
+    sl.textContent = sellArm === i ? "Sure? Tap again" : "Sell " + quickPrice(d) + "💎"; sl.onclick = () => quickSell(i);
     const bo = document.createElement("button"); bo.className = "btn alt"; bo.textContent = "💎 Boost 25";
     bo.onclick = () => {
       if (save.gems < 25) return toast("Not enough gems (25 💎).");
@@ -433,7 +438,9 @@ function drawDen(){
       toast(stageOf(d) > was ? d.name + " EVOLVED into a " + STAGES[stageOf(d)] + "! ✨" : d.name + " grew to level " + d.level + "! 🎉");
       persist(); updateHud(); drawDen();
     };
-    col.append(b, p, bo, sl); c.appendChild(col); list.appendChild(c);
+    const ml = (dbRef && myId) ? document.createElement("button") : null;
+    if (ml) { ml.className = "btn alt"; ml.textContent = "List 🔄"; ml.onclick = () => sellDragon(i); }
+    col.append(b, p, bo, sl); if (ml) col.append(ml); c.appendChild(col); list.appendChild(c);
   });
 }
 $("openDen").onclick = () => { drawDen(); $("den").classList.add("on"); };
@@ -441,7 +448,7 @@ $("closeDen").onclick = () => $("den").classList.remove("on");
 
 // ---------- 6. Walking (GPS) ----------
 // Every 20 m you walk, a bonus seed appears. Every 100 m, rare dragons are 4x more likely.
-let lastPos = null, sessionWalked = 0, nextSeed = 20, nextDragon = 100;
+let lastPos = null, sessionWalked = 0, nextSeed = 200, nextDragon = 100;
 function metres(a, b){
   const R = 6371000, r = x => x*Math.PI/180;
   const h = Math.sin(r(b.latitude-a.latitude)/2)**2 +
@@ -451,20 +458,27 @@ function metres(a, b){
 let gpsOn = false;
 function startGPS(){
   if (gpsOn) return; gpsOn = true;
+  // no usable GPS lock after 8 s (typical on laptops): arrow keys work alongside the camera
+  setTimeout(() => { if (!goodFix && !vOn) { toast('No GPS lock. Explore with arrow keys, WASD or the pad.'); startVirtual(true); } }, 8000);
   if (!navigator.geolocation) { toast("No GPS here. Explore with arrow keys or WASD!"); return startVirtual(); }
   navigator.geolocation.watchPosition(p => {
     const c = p.coords;
-    if (c.accuracy > 40) return;
+    if (c.accuracy > 40) {
+      if (!vOn) $('radar').textContent = '📡 Weak GPS signal (±' + Math.round(c.accuracy) + ' m). Try moving outdoors.';
+      return;
+    }
+    weakFixes = 0; goodFix = true;
+    if (autoV) { autoV = false; vOn = false; $('dpad').style.display = 'none'; toast('GPS signal found! Real walking counts now.'); }
     if (lastPos) {
       const d = metres(lastPos, c);
       if (d > 3 && d < 100) {
         sessionWalked += d; save.walked = (save.walked || 0) + d; persist(); updateHud();
         
-        if (sessionWalked >= nextDragon) { nextDragon += 100; spawnDragon(true); toast("A strong dragon sensed you nearby! 🐉"); }
+        walkReward();
       }
     }
     lastPos = c; spotUpdate(c);
-  }, err => { if (err && err.code === 1) { toast("Location blocked. Explore with arrow keys, WASD or the pad."); startVirtual(); } }, {enableHighAccuracy:true});
+  }, err => { if (err && err.code === 1) { toast("Location blocked. Explore with arrow keys, WASD or the pad."); startVirtual(); } else startVirtual(true); }, {enableHighAccuracy:true});
 }
 
 // ---------- 7. Choose your hunt target ----------
@@ -523,7 +537,7 @@ $("boardBtn").onclick = () => {
   dbRef.collection("leaderboard").orderBy("score", "desc").limit(10).onSnapshot(async snap => {
     clearTimeout(t);
     const rows = snap.docs.map(d => Object.assign({id:d.id}, d.data()));
-    const ps = await userRef.profiles(rows.map(r => r.id));
+    let ps = {}; try { ps = await userRef.profiles(rows.map(r => r.id)); } catch(e){}
     el.innerHTML = rows.length ? "" : "<p>No scores yet. Catch a dragon!</p>";
     rows.forEach((r, i) => {
       const c = document.createElement("div"); c.className = "card";
@@ -639,8 +653,7 @@ async function buyDragon(id){
     save.seeds -= v.ask; save.dragons.push(v.dragon); persist(); updateHud();
     await dbRef.collection("payouts/" + v.seller + "/items").doc(id).set({seeds:v.ask});
     toast("You bought " + v.dragon.name + "! " + v.dragon.em);
-  } catch(e){ toast("That trade didn’t go through."); }
-  busy = false;
+  } catch(e){ toast("That trade didn’t go through."); } finally { busy = false; }
 }
 async function takeBack(id){
   if (busy) return; busy = true;
@@ -649,8 +662,7 @@ async function takeBack(id){
     if (!s.exists) return toast("It already sold! Your seeds are on the way.");
     const v = s.data(); await ref.delete();
     save.dragons.push(v.dragon); persist(); updateHud(); toast(v.dragon.name + " is back with you.");
-  } catch(e){ toast("Couldn’t take it back."); }
-  busy = false;
+  } catch(e){ toast("Couldn’t take it back."); } finally { busy = false; }
 }
 const paid = new Set();
 function watchPayouts(){
@@ -960,9 +972,9 @@ $('revive').onclick = () => {
 };
 
 // ---------- 20. Explore without GPS or camera (laptops) ----------
-let vOn = false, vLast = 0, vTimer = null, seedTimer = null;
-function startVirtual(){
-  if (vOn) return; vOn = true;
+let vOn = false, vLast = 0, vTimer = null, seedTimer = null, weakFixes = 0, autoV = false, goodFix = false;
+function startVirtual(auto){
+  if (vOn) return; vOn = true; autoV = !!auto;
   if (!seedTimer) seedTimer = setInterval(() => { // explore mode: 1 free seed every 60 seconds
     if (!vOn || $('menu').classList.contains('on')) return;
     save.seeds++; sfx('seed'); persist(); updateHud(); toast('+1 🌰 explorer bonus');
@@ -977,7 +989,7 @@ function vMove(dx, dy){
   const p = save.vpos, step = 0.00005; // about 5 m per step
   p.latitude += dy * step; p.longitude += dx * step;
   sessionWalked += 5.5; save.walked = (save.walked || 0) + 5.5;
-  if (sessionWalked >= nextDragon) { nextDragon += 100; spawnDragon(true); toast('A strong dragon sensed you nearby! 🐉'); }
+  walkReward();
   sfx('step'); persist(); updateHud(); spotUpdate(p);
 }
 $('dpad').addEventListener('pointerdown', e => {
@@ -996,7 +1008,7 @@ function applyModes(){
   const s = save.settings;
   $('lens').style.display = s.lens === false ? 'none' : ''; document.body.classList.toggle('nolens', s.lens === false);
   const v = $('cam'), tr = v.srcObject && v.srcObject.getVideoTracks()[0];
-  if (tr) v.style.transform = (tr.getSettings().facingMode === 'environment' || s.mirror === false) ? '' : 'scaleX(-1)';
+  if (tr) v.style.transform = shouldMirror(tr) ? 'scaleX(-1)' : '';
   if (!started) return;
   if (s.gps === false) startVirtual(); else { vOn = false; $('dpad').style.display = 'none'; startGPS(); }
   if (s.camera !== false) { if (!$('cam').srcObject) startCamera(); }
@@ -1036,6 +1048,43 @@ addEventListener('deviceorientation', e => { // on phones the glare follows how 
   if (e.gamma == null) return;
   glare(Math.max(0, Math.min(100, 50 + e.gamma * 1.6)), Math.max(0, Math.min(100, 30 + (e.beta - 45) * 1.2)));
 });
+
+// ---------- 23. Walking seeds, quick sell, camera mirror check ----------
+function walkReward(){ // a seed pops up on screen every 200 m you walk
+  if (sessionWalked >= nextSeed) { nextSeed += 200; spawnSeed(true); sfx('seed'); toast('🌰 A seed appeared! Tap it before it vanishes.'); }
+}
+let sellArm = -1;
+function quickPrice(d){ return 2 + d.level * 3 + stageOf(d) * 5; }
+function quickSell(i){ // sell a dragon straight away for gems
+  const d = save.dragons[i]; if (!d) return;
+  if (sellArm !== i) {
+    sellArm = i; setTimeout(() => { if (sellArm === i) { sellArm = -1; drawDen(); } }, 3000);
+    toast('Tap Sell again to confirm.'); return drawDen();
+  }
+  sellArm = -1; const g = quickPrice(d);
+  save.dragons.splice(i, 1);
+  if (save.partner === i) save.partner = undefined; else if (save.partner > i) save.partner--;
+  save.gems += g; sfx('coin'); persist(); updateHud(); drawDen();
+  toast('Sold ' + d.name + ' for ' + g + ' 💎');
+}
+function shouldMirror(tr){
+  if (save.settings.mirror === false) return false;
+  const f = (tr.getSettings && tr.getSettings().facingMode) || '', label = (tr.label || '').toLowerCase();
+  if (f === 'user' || /front|facetime/.test(label)) return true;
+  if (f === 'environment' || /back|rear|environment/.test(label)) return false;
+  const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  return !phone; // unknown camera: mirror on laptops, not on phones
+}
+
+// ---------- 24. Mode indicator ----------
+function updateMode(){
+  const m = $('modePill'); if (!m) return;
+  m.style.display = started ? '' : 'none';
+  const cam = $('cam').srcObject ? '📷 Camera' : '🖼️ No camera';
+  const nav = vOn ? '⌨️ Explore mode' + (autoV ? ' (no GPS lock)' : '') : goodFix ? '📍 Real GPS' : '📡 Searching for GPS…';
+  m.textContent = cam + ' · ' + nav;
+}
+setInterval(updateMode, 1000);
 
 applyModes();
 updateHud();
