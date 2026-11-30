@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dragon Catcher AR</title>
+<style>
+:root{--bg:#1b1630;--panel:rgba(20,14,40,.85);--text:#fff;--accent:#ff7a3d;--good:#4ade80;--bad:#f87171;color-scheme:dark;box-sizing:border-box;}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1630;}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:radial-gradient(circle at 30% 20%,#5a6fa8 0%,#2b3560 38%,#0f1630 100%);}
+#world{position:fixed;inset:0;z-index:1;overflow:hidden;}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:5;display:flex;gap:8px;padding:10px;justify-content:space-between;}
+.pill{background:var(--panel);padding:8px 14px;border-radius:20px;font-weight:600;font-size:15px;}
+.thing{position:absolute;font-size:64px;border:0;background:none;cursor:pointer;animation:bob 2s ease-in-out infinite;filter:drop-shadow(0 4px 6px #000a);}
+.thing.seed{font-size:40px;}
+.thing small{display:block;font-size:12px;background:var(--panel);border-radius:10px;padding:2px 8px;color:var(--text);}
+@keyframes bob{50%{transform:translateY(-14px)}}
+#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);z-index:9;background:var(--panel);padding:10px 18px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;}
+#toast.on{opacity:1}
+#bar{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;}
+button.btn{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer;}
+button.btn.alt{background:#4b3d86}
+.sheet{position:fixed;inset:0;z-index:8;background:rgba(10,6,25,.88);display:none;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 20px;overflow:auto;}
+.sheet.on{display:flex}
+.card{background:var(--panel);border-radius:16px;padding:14px;margin:6px 0;width:100%;max-width:420px;display:flex;align-items:center;gap:12px;}
+.card .em{font-size:44px}
+.card .info{flex:1}
+.meter{height:10px;background:#0006;border-radius:6px;overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;background:var(--good);transition:width .25s}
+.meter.foe i{background:var(--bad)}
+#arena{font-size:110px;margin:10px;animation:bob 1.5s infinite}
+.hit{animation:shake .3s}
+#fire{position:absolute;left:50%;bottom:10px;font-size:50px;opacity:0;pointer-events:none}
+#fire.fly{animation:fly .5s}
+@keyframes fly{0%{opacity:1;transform:translate(-50%,70px) scale(.6)}100%{opacity:0;transform:translate(-50%,-90px) scale(1.7)}}
+.rare{color:#7dd3fc}.legend{color:#fcd34d}
+@keyframes shake{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
+.title{font-size:clamp(34px,9vw,64px);line-height:1;margin:6px 0;font-weight:900;letter-spacing:2px;background:linear-gradient(180deg,#ffe28a,#ff7a3d 60%,#c2185b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 12px #ff7a3d88);text-align:center}
+.title span{display:inline-block;font-size:.55em;vertical-align:top;-webkit-text-fill-color:#7dd3fc}
+button.big{width:min(300px,80vw);padding:16px;font-size:20px;border-radius:18px;box-shadow:0 6px 0 #0005;margin:5px}
+button.btn:active{transform:translateY(2px)}
+button:disabled{opacity:.55}
+#hero{animation:bob 3s ease-in-out infinite;filter:drop-shadow(0 10px 30px #ff7a3d99)}
+#danger{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(255,0,0,.55);opacity:0}
+#danger.on{animation:pulse .8s infinite}
+@keyframes pulse{0%,100%{opacity:.25}50%{opacity:.95}}
+.rumble{animation:rumble .35s}
+@keyframes rumble{10%{transform:translate(-8px,4px)}30%{transform:translate(9px,-5px)}50%{transform:translate(-6px,-3px)}70%{transform:translate(5px,5px)}}
+#arena.lunge svg{animation:lunge .35s}
+@keyframes lunge{40%{transform:scale(1.3) translateY(24px)}}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;width:100%;max-width:460px}
+.pk{position:relative;border-radius:18px;padding:16px 10px 12px;text-align:center;background:linear-gradient(160deg,#3a2a7a,#1a1236);border:2px solid #7c5cff;box-shadow:0 6px 18px #0008}
+.pk.hot{border-color:#ffd24a;background:linear-gradient(160deg,#6a3a8a,#2a1240)}
+.pk .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#ffd24a;color:#3a2a00;font-size:11px;font-weight:800;padding:3px 10px;border-radius:10px;white-space:nowrap}
+.pk .ic{font-size:40px}.pk b{display:block;font-size:17px}.pk small{display:block;opacity:.8;margin-top:2px}
+.pk .buy{margin-top:10px;width:100%;background:linear-gradient(#5be37d,#1fa04b);border:0;color:#fff;font-weight:800;padding:10px;border-radius:12px;font-size:16px;cursor:pointer;box-shadow:0 3px 0 #0a5a25}
+.pk .buy.gem{background:linear-gradient(#58b6ff,#2467d1);box-shadow:0 3px 0 #123a85}
+.pk .buy:disabled{background:#555;box-shadow:none}
+h3.sh{width:100%;max-width:460px;margin:16px 0 8px}
+.adbox{width:min(320px,86vw);height:200px;border:2px dashed #888;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;margin:12px;background:#222}
+#dpad .btn{padding:0;font-size:20px}
+#lens{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;background:radial-gradient(circle at var(--gx,20%) var(--gy,0%),rgba(255,255,255,.2),transparent 38%),radial-gradient(ellipse at center,transparent 55%,rgba(10,6,30,.55) 100%)}
+.ripple{position:fixed;width:20px;height:20px;margin:-10px;border:2px solid rgba(190,235,255,.85);border-radius:50%;pointer-events:none;z-index:2;animation:rip .9s ease-out forwards}
+@keyframes rip{to{transform:scale(9);opacity:0}}
+.refl{height:64px;overflow:hidden;opacity:.3;margin-top:-4px;pointer-events:none;-webkit-mask-image:linear-gradient(rgba(0,0,0,.9),transparent);mask-image:linear-gradient(rgba(0,0,0,.9),transparent)}
+.refl>div{transform:scaleY(-1);filter:blur(1px)}
+body.nolens .refl{display:none}
+#lens::before{content:"";position:absolute;inset:-50%;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.22) 46%,rgba(255,255,255,.05) 52%,transparent 58%),linear-gradient(115deg,transparent 68%,rgba(255,255,255,.12) 75%,transparent 82%);animation:sheen 7s linear infinite}
+@keyframes sheen{from{transform:translateX(-40%)}to{transform:translateX(40%)}}
+#lens::after{content:"";position:absolute;inset:12px;border:2px solid rgba(160,220,255,.35);border-radius:30px;box-shadow:inset 0 0 40px rgba(120,200,255,.2),0 0 24px rgba(120,200,255,.2)}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<div id="lens"></div>
+<div id="world"></div>
+
+<div id="hud">
+  <div class="pill">🌰 <span id="seeds">0</span></div>
+  <div class="pill">💎 <span id="gems">0</span></div>
+  <div class="pill">🚶 <span id="walk">0</span> m</div>
+  <div class="pill">🐉 <span id="count">0</span></div>
+</div>
+<div class="pill" id="radar" style="position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:10px;z-index:5;font-size:13px">🧭 Start the camera and allow location to find seed spots</div>
+<div id="dpad" style="display:none;position:fixed;right:12px;bottom:96px;z-index:6;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px">
+  <span></span><button class="btn alt" data-d="0,1">▲</button><span></span>
+  <button class="btn alt" data-d="-1,0">◀</button><span></span><button class="btn alt" data-d="1,0">▶</button>
+  <span></span><button class="btn alt" data-d="0,-1">▼</button><span></span>
+</div>
+<div id="toast"></div>
+<div id="bar" style="flex-wrap:wrap">
+  <button class="btn" id="startCam" style="display:none">📷 Retry camera</button>
+  <button class="btn alt" id="shopBtn">🛍️ Shop</button>
+  <button class="btn alt" id="menuBtn">⚙️</button>
+  <button class="btn alt" id="bossBtn">🐲 Boss</button>
+  <button class="btn alt" id="megaBtn">👑 Mega</button>
+  <button class="btn alt" id="boardBtn">🏆</button>
+  <button class="btn alt" id="openDen">My dragons</button>
+</div>
+
+<div class="sheet" id="den">
+  <h2>Your dragons</h2>
+  <div id="hunt" style="width:100%;max-width:420px;margin-bottom:8px"></div>
+  <div id="denList" style="width:100%;max-width:420px"></div>
+  <button class="btn alt" id="marketBtn" style="margin-top:12px">🔄 Dragon market</button>
+  <button class="btn" id="closeDen" style="margin-top:8px">Back to hunting</button>
+</div>
+
+<div class="sheet" id="battle">
+  <h2 id="bTitle">Battle!</h2>
+  <div style="position:relative"><div id="arena"></div><div id="fire">🔥</div></div>
+  <div class="card" style="flex-direction:column;align-items:stretch">
+    <div>Wild dragon <span id="foeHp"></span></div><div class="meter foe"><i id="foeBar"></i></div>
+    <div style="margin-top:8px">You <span id="myHp"></span></div><div class="meter"><i id="myBar"></i></div>
+  </div>
+  <div id="danger"></div>
+  <div class="meter" style="width:100%;max-width:420px"><i id="tbar" style="background:#fbbf24;transition:none;width:100%"></i></div>
+  <div id="log" style="min-height:24px;margin:8px;text-align:center"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+    <button class="btn" id="atk">⚔️ Attack</button>
+    <button class="btn alt" id="guard">🛡️ Guard</button>
+    <button class="btn alt" id="heal">🌰 Heal</button>
+    <button class="btn alt" id="power">💎 Power (5)</button>
+    <button class="btn" id="tame" style="display:none">🌰 Tame</button>
+    <button class="btn" id="revive" style="display:none">💎 Revive (20)</button>
+    <button class="btn alt" id="flee">Run away</button>
+  </div>
+  <small style="margin-top:10px;opacity:.7">Keys: A attack · G guard · H heal · T tame · you have 6 seconds per turn!</small>
+</div>
+
+<div class="sheet" id="market">
+  <h2>🔄 Dragon market</h2>
+  <p style="max-width:420px;text-align:center">Buy dragons other players listed. Sell yours from My dragons.</p>
+  <div id="marketList" style="width:100%;max-width:420px"></div>
+  <button class="btn" id="closeMarket" style="margin-top:12px">Back to hunting</button>
+</div>
+
+<div class="sheet" id="board">
+  <h2>🏆 Top dragon tamers</h2>
+  <div id="boardList" style="width:100%;max-width:420px"></div>
+  <button class="btn" id="closeBoard" style="margin-top:12px">Back to hunting</button>
+</div>
+
+<div class="sheet on" id="menu" style="z-index:20;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 30%,#4a2a7a,#140d2b 70%)">
+  <div id="hero"></div>
+  <h1 class="title">DRAGON<br>CATCHER <span>AR</span></h1>
+  <p style="margin:0 0 14px;opacity:.85">Hunt. Battle. Tame. Evolve.</p>
+  <button class="btn big" id="playBtn">▶ PLAY</button>
+  <button class="btn alt big" id="noCamBtn">💻 Play without camera</button>
+  <button class="btn alt big" id="setBtn">⚙️ Settings</button>
+  <small style="margin-top:14px;opacity:.7;max-width:300px">Allow camera and location for the full experience. Works on phones and laptops.</small>
+</div>
+
+<div class="sheet" id="settings" style="z-index:21;justify-content:center;text-align:center">
+  <h2>Settings</h2>
+  <div id="setBody"></div>
+  <button class="btn big" id="setBack" style="margin-top:10px">Back</button>
+</div>
+
+<div class="sheet" id="shop">
+  <h2 style="margin:0">🛍️ Shop</h2>
+  <div style="font-size:22px;font-weight:800;margin:6px">💎 <span id="shopGems">0</span></div>
+  <div id="shopBody" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+  <small style="opacity:.7;margin:12px;text-align:center">Demo store: no real money is charged.</small>
+  <button class="btn" id="closeShop">Back to hunting</button>
+</div>
+
+<div class="sheet" id="iap" style="z-index:40;justify-content:center;text-align:center">
+  <h2>Confirm purchase</h2>
+  <div class="card" style="flex-direction:column"><b id="iapName"></b><span id="iapPrice" style="font-size:28px;font-weight:800"></span><small id="iapNote"></small></div>
+  <div style="display:flex;gap:10px"><button class="btn alt" id="iapNo">Cancel</button><button class="btn" id="iapOk">Buy</button></div>
+</div>
+
+<div class="sheet" id="ad" style="z-index:30;justify-content:center;text-align:center">
+  <small>ADVERTISEMENT (placeholder)</small>
+  <div class="adbox"><div><b id="adKind"></b><br><small>Your ad goes here.<br>Swap showAd() for your ad network.</small></div></div>
+  <button class="btn" id="adClose">Wait</button>
+</div>
+
+<script>
+// ---------- 1. Game data ----------
+const TYPES = [
+  {name:"Emberling", em:"🔥", hp:20, atk:3},
+  {name:"Leafwing",  em:"🌿", hp:25, atk:4},
+  {name:"Frostail",  em:"❄️", hp:30, atk:5},
+  {name:"Stormtooth",em:"⚡", hp:40, atk:6},
+  {name:"Tidecoil",  em:"🌊", hp:35, atk:5},
+  {name:"Shadowfang",em:"🌑", hp:50, atk:7, w:3},
+  {name:"Sunscale",  em:"☀️", hp:60, atk:8, w:1}
+];
+function pickType(boost){
+  const ws = TYPES.map(t => { const w = t.w || 10; return (boost && w <= 3 ? w*4 : w) * (save.target === t.name ? 3 : 1); });
+  let r = Math.random() * ws.reduce((a,b)=>a+b,0);
+  for (let i=0;i<TYPES.length;i++){ r -= ws[i]; if (r <= 0) return TYPES[i]; }
+  return TYPES[0];
+}
+function rarity(t){ return !t.w || t.w > 3 ? "" : t.w <= 1 ? "<span class='legend'>Legendary</span> " : "<span class='rare'>Rare</span> "; }
+let save = {seeds:3, dragons:[], spots:{}};
+try { const s = localStorage.getItem("dragonSave"); if (s) save = JSON.parse(s); } catch(e){}
+save.spots = save.spots || {};
+save.settings = save.settings || {sfx:true, music:true, shake:true};
+save.gems = save.gems || 0;
+function persist(){ try { localStorage.setItem("dragonSave", JSON.stringify(save)); } catch(e){} scoreSoon(); }
+
+const $ = id => document.getElementById(id);
+const world = $("world");
+
+// ---------- Sound effects (made with code, no files) ----------
+let ac;
+function sfx(k){ if (save.settings.sfx === false) return; try{
+  ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+  const S = {seed:[[660,.08],[880,.1]],hit:[[200,.1],[140,.12]],bite:[[110,.15]],win:[[523,.12],[659,.12],[784,.2]],lose:[[300,.15],[200,.15],[120,.3]],feed:[[500,.08],[600,.08]],level:[[523,.1],[659,.1],[784,.1],[1047,.25]],beat:[[55,.1],[45,.14]],click:[[900,.03]],coin:[[988,.07],[1319,.15]],growl:[[130,.12],[85,.22]],fire:[[600,.05],[400,.08],[250,.12]],step:[[320,.03]]}[k];
+  let t = ac.currentTime;
+  S.forEach(([f,d]) => { const o=ac.createOscillator(), g=ac.createGain();
+    o.type = (k==='hit'||k==='bite'||k==='growl'||k==='fire') ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+d); t += d; });
+}catch(e){} }
+
+// ---------- 2. Camera (the "AR" background) ----------
+// Works on phones (back camera) and laptops (webcam, mirrored like a mirror).
+async function startCamera(){
+  const tries = [{video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}}, {video:true}];
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    for (const c of tries) {
+      try {
+        const st = await navigator.mediaDevices.getUserMedia(c), v = $("cam");
+        v.srcObject = st; v.muted = true;
+        try { await v.play(); } catch(e){}
+        const f = st.getVideoTracks()[0].getSettings().facingMode;
+        v.style.transform = (f === "environment" || save.settings.mirror === false) ? "" : "scaleX(-1)";
+        $("startCam").style.display = "none";
+        return true;
+      } catch(e){}
+    }
+  }
+  toast("Camera blocked or not found. Playing on a plain background.");
+  $("startCam").style.display = "";
+  return false;
+}
+$("startCam").onclick = startCamera;
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove("on"), 2200);
+}
+function updateHud(){ $("walk").textContent = Math.round(save.walked || 0); $("seeds").textContent = save.seeds; $("count").textContent = save.dragons.length; $("gems").textContent = save.gems; }
+
+// ---------- 3. Things floating in the world ----------
+function place(el){
+  el.style.left = (10 + Math.random()*70) + "%";
+  el.style.top  = (18 + Math.random()*55) + "%";
+  world.appendChild(el);
+}
+
+function spawnSeed(force){
+  if (force !== true && world.querySelectorAll(".seed").length >= 3) return;
+  const b = document.createElement("button");
+  b.className = "thing seed"; b.textContent = "🌰";
+  b.onclick = () => { b.remove(); sfx("seed"); save.seeds++; persist(); updateHud(); toast("Found a seed! 🌰"); };
+  place(b);
+  setTimeout(()=>b.remove(), 7000);
+}
+
+function spawnDragon(boost){
+  if (world.querySelector(".wild")) return;
+  const type = pickType(boost === true);
+  const b = document.createElement("button");
+  b.className = "thing wild";
+  const art = dragonSVG(type.em, type.w <= 1 ? 2 : type.w <= 3 ? 1 : 0, 130, true);
+  b.innerHTML = art + "<small>" + rarity(type) + type.name + "</small>" + reflect(art);
+  b.onclick = () => { b.remove(); startBattle(type); };
+  if (started) sfx("growl");
+  place(b);
+  setTimeout(()=>b.remove(), 10000);
+}
+setInterval(spawnDragon, 30000);
+setTimeout(spawnDragon, 1000);
+
+// ---------- 4. Battle ----------
+let foe, me, curType, turn = 0;
+function myPower(){ // your best dragon makes you stronger
+  return save.dragons.reduce((m,d)=>Math.max(m,d.level),0);
+}
+function startBattle(type){
+  curType = type; turn = 0; down = false; revived = false;
+  const p = myPower();
+  // wild dragons grow stronger as your best dragon levels up
+  const k = type.mega ? 0.06 : type.boss ? 0.1 : 0.25;
+  const hp = Math.round(type.hp * (1 + k*p));
+  foe = {hp:hp, max:hp, atk:type.atk + Math.floor(p/2)};
+  me  = {hp:30 + p*2, max:30 + p*2};
+  const art = dragonSVG(type.em, (type.boss || type.w <= 1) ? 2 : type.w <= 3 ? 1 : 0, 230, true);
+  $("arena").innerHTML = art + reflect(art);
+  $("log").textContent = "A wild " + type.name + " appears! Every 3rd turn it unleashes a big attack.";
+  $("atk").style.display = $("guard").style.display = $("heal").style.display = $("power").style.display = ""; $("tame").style.display = $("revive").style.display = "none"; $("flee").textContent = "Run away";
+  drawBattle();
+  $("battle").classList.add("on"); startTimer(); startMusic();
+}
+function drawBattle(){
+  $("foeHp").textContent = Math.max(foe.hp,0) + "/" + foe.max;
+  $("myHp").textContent  = Math.max(me.hp,0) + "/" + me.max;
+  $("foeBar").style.width = Math.max(foe.hp,0)/foe.max*100 + "%";
+  $("myBar").style.width  = Math.max(me.hp,0)/me.max*100 + "%";
+  $("danger").classList.toggle("on", me.hp/me.max < 0.35);
+}
+function shake(){
+  const a=$("arena"), f=$("fire");
+  a.classList.remove("hit"); f.classList.remove("fly"); void a.offsetWidth;
+  a.classList.add("hit"); f.classList.add("fly");
+}
+
+function enemyTurn(msg, guard){
+  turn++;
+  const big = turn % 3 === 0;
+  let back = 1 + Math.floor(Math.random()*foe.atk);
+  if (big) back = back*2 + 2;
+  if (guard) back = Math.ceil(back*0.3);
+  me.hp -= back; setTimeout(() => { sfx("bite"); rumble(); }, 150);
+  const ar = $("arena"); ar.classList.remove("lunge"); void ar.offsetWidth; ar.classList.add("lunge");
+  msg += (big ? "💥 BIG ATTACK for " : "It bites for ") + back + ".";
+  if (turn % 3 === 2) msg += " ⚠️ It's charging! Guard now!";
+  $("log").textContent = msg; drawBattle(); tmLeft = TURN_MS;
+  if (me.hp <= 0) lose();
+}
+$("atk").onclick = () => {
+  let msg;
+  if (Math.random() < 0.15) { msg = "You missed! "; }
+  else {
+    const crit = Math.random() < 0.12;
+    const dmg = (4 + Math.floor(Math.random()*5) + myPower()) * (crit ? 2 : 1);
+    foe.hp -= dmg; shake(); sfx("hit"); if (crit) rumble();
+    msg = (crit ? "💥 CRITICAL! " : "") + "You hit for " + dmg + "! ";
+    if (foe.hp <= 0) { drawBattle(); return win(); }
+  }
+  const pd = save.dragons[save.partner]; // your partner dragon helps
+  if (pd) {
+    const pdmg = 2 + pd.level*2 + stageOf(pd)*3 + Math.floor(Math.random()*3);
+    foe.hp -= pdmg; msg += pd.em + " " + pd.name + " breathes fire for " + pdmg + "! ";
+    if (foe.hp <= 0) { drawBattle(); return win(); }
+  }
+  enemyTurn(msg, false);
+};
+$("guard").onclick = () => {
+  me.hp = Math.min(me.max, me.hp + 2);
+  enemyTurn("You brace yourself. ", true);
+};
+$("heal").onclick = () => {
+  if (save.seeds < 1) return toast("No seeds to eat!");
+  save.seeds--; persist(); updateHud();
+  me.hp = Math.min(me.max, me.hp + 12); sfx("feed");
+  enemyTurn("You eat a seed (+12 HP). ", false);
+};
+function tameInfo(){
+  const w = curType.w || 10;
+  return w <= 1 ? {cost:3, p:0.3} : w <= 3 ? {cost:2, p:0.5} : {cost:1, p:0.75};
+}
+function win(){ // beating a dragon is only half the job: now you must tame it
+  if (curType.boss) { // bosses join you automatically
+    const d = {name:curType.name, em:curType.em, level: curType.mega ? 5 : 3, xp:0};
+    const gain = curType.mega ? 8 : 3; save.gems += curType.mega ? 50 : 10;
+    save.dragons.push(d); save.seeds += gain; save.bosses = (save.bosses || 0) + (curType.mega ? 3 : 1);
+    if (save.partner === undefined) save.partner = save.dragons.length - 1;
+    sfx("win"); persist(); updateHud(); $("battle").classList.remove("on");
+    return toast("You defeated " + d.name + "! It joins you at Lv " + d.level + ", plus " + gain + " seeds! 🏆");
+  }
+  const t = tameInfo(); save.gems += 1; persist(); updateHud();
+  $("log").textContent = "💎+1! It's exhausted! Offer " + t.cost + " 🌰 to tame it (" + Math.round(t.p*100) + "% chance). If it fails, the seeds are gone and it flies away.";
+  $("atk").style.display = $("guard").style.display = $("heal").style.display = $("power").style.display = "none";
+  $("tame").style.display = "";
+}
+$("tame").onclick = () => {
+  const t = tameInfo();
+  $("battle").classList.remove("on");
+  if (save.seeds < t.cost) return toast("Not enough seeds (need " + t.cost + "). It escaped!");
+  save.seeds -= t.cost;
+  if (Math.random() < t.p) {
+    const d = {name:curType.name, em:curType.em, level:1, xp:0};
+    save.dragons.push(d); sfx("win");
+    if (save.partner === undefined) save.partner = save.dragons.length - 1;
+    toast("You tamed a " + d.name + "! " + d.em);
+  } else { sfx("lose"); toast("The taming failed. It flew away!"); }
+  persist(); updateHud();
+};
+function lose(){
+  if (save.gems >= 20 && !revived) { // spend gems to get back up
+    down = true;
+    $("atk").style.display = $("guard").style.display = $("heal").style.display = $("power").style.display = "none";
+    $("revive").style.display = ""; $("flee").textContent = "Give up";
+    $("log").textContent = "💥 You’re knocked out! Revive with 20 💎, or give up (lose 2 seeds).";
+    return;
+  }
+  realLose();
+}
+function realLose(){
+  down = false; $("battle").classList.remove("on"); sfx("lose");
+  save.seeds = Math.max(0, save.seeds - 2); persist(); updateHud();
+  toast("You got knocked out and dropped 2 seeds! 🌰");
+}
+$("flee").onclick = () => { if (down) return realLose(); $("battle").classList.remove("on"); };
+
+// ---------- 5. Dragon den: feed your dragons ----------
+function drawDen(){
+  drawHunt(); const list = $("denList"); list.innerHTML = "";
+  if (!save.dragons.length) list.innerHTML = "<p>No dragons yet. Tap a wild one to battle it!</p>";
+  save.dragons.forEach((d,i) => {
+    const c = document.createElement("div"); c.className = "card";
+    c.innerHTML = '<div class="em">'+dragonSVG(d.em,stageOf(d),84)+'</div><div class="info"><b>'+d.name+'</b> · '+STAGES[stageOf(d)]+' Lv '+d.level+
+      '<div class="meter"><i style="width:'+(d.xp/3*100)+'%"></i></div><small>Feed 3 seeds to level up</small></div>';
+    const b = document.createElement("button"); b.className = "btn"; b.textContent = "Feed 🌰";
+    b.onclick = () => {
+      if (save.seeds < 1) return toast("No seeds left. Go find some!");
+      save.seeds--; d.xp++; sfx("feed");
+      if (d.xp >= 3) {
+        d.xp = 0; const was = stageOf(d); d.level++; sfx("level");
+        toast(stageOf(d) > was ? d.name + " EVOLVED into a " + STAGES[stageOf(d)] + "! ✨" : d.name + " grew to level " + d.level + "! 🎉");
+      }
+      persist(); updateHud(); drawDen();
+    };
+    const p = document.createElement("button"); p.className = "btn alt";
+    p.textContent = save.partner === i ? "✅ Partner" : "Set partner";
+    p.onclick = () => { save.partner = i; persist(); drawDen(); };
+    const col = document.createElement("div"); col.style.cssText = "display:flex;flex-direction:column;gap:6px";
+    const sl = document.createElement("button"); sl.className = "btn alt";
+    sl.textContent = "Sell " + sellPrice(d) + "🌰"; sl.onclick = () => sellDragon(i);
+    const bo = document.createElement("button"); bo.className = "btn alt"; bo.textContent = "💎 Boost 25";
+    bo.onclick = () => {
+      if (save.gems < 25) return toast("Not enough gems (25 💎).");
+      save.gems -= 25; const was = stageOf(d); d.xp = 0; d.level++; sfx("level");
+      toast(stageOf(d) > was ? d.name + " EVOLVED into a " + STAGES[stageOf(d)] + "! ✨" : d.name + " grew to level " + d.level + "! 🎉");
+      persist(); updateHud(); drawDen();
+    };
+    col.append(b, p, bo, sl); c.appendChild(col); list.appendChild(c);
+  });
+}
+$("openDen").onclick = () => { drawDen(); $("den").classList.add("on"); };
+$("closeDen").onclick = () => $("den").classList.remove("on");
+
+// ---------- 6. Walking (GPS) ----------
+// Every 20 m you walk, a bonus seed appears. Every 100 m, rare dragons are 4x more likely.
+let lastPos = null, sessionWalked = 0, nextSeed = 20, nextDragon = 100;
+function metres(a, b){
+  const R = 6371000, r = x => x*Math.PI/180;
+  const h = Math.sin(r(b.latitude-a.latitude)/2)**2 +
+    Math.cos(r(a.latitude))*Math.cos(r(b.latitude))*Math.sin(r(b.longitude-a.longitude)/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+let gpsOn = false;
+function startGPS(){
+  if (gpsOn) return; gpsOn = true;
+  if (!navigator.geolocation) { toast("No GPS here. Explore with arrow keys or WASD!"); return startVirtual(); }
+  navigator.geolocation.watchPosition(p => {
+    const c = p.coords;
+    if (c.accuracy > 40) return;
+    if (lastPos) {
+      const d = metres(lastPos, c);
+      if (d > 3 && d < 100) {
+        sessionWalked += d; save.walked = (save.walked || 0) + d; persist(); updateHud();
+        
+        if (sessionWalked >= nextDragon) { nextDragon += 100; spawnDragon(true); toast("A strong dragon sensed you nearby! 🐉"); }
+      }
+    }
+    lastPos = c; spotUpdate(c);
+  }, err => { if (err && err.code === 1) { toast("Location blocked. Explore with arrow keys, WASD or the pad."); startVirtual(); } }, {enableHighAccuracy:true});
+}
+
+// ---------- 7. Choose your hunt target ----------
+function drawHunt(){
+  const h = $("hunt");
+  h.innerHTML = '<label>🎯 Hunt target: <select id="huntSel" style="font-size:16px;padding:6px;border-radius:8px"></select></label><br><small>Your chosen dragon appears 3× more often.</small>';
+  const s = $("huntSel");
+  s.innerHTML = '<option value="">Any dragon</option>' + TYPES.map(t => '<option value="' + t.name + '"' + (save.target === t.name ? ' selected' : '') + '>' + t.em + ' ' + t.name + '</option>').join('');
+  s.onchange = () => { save.target = s.value; persist(); toast(s.value ? "Now hunting " + s.value + "!" : "Hunting any dragon."); };
+}
+
+// ---------- 8. Daily boss (same boss for everyone each day, one try) ----------
+function todayKey(){ return Math.floor(Date.now() / 864e5); }
+function bossToday(){
+  const n = ["Ignarok","Glaciax","Voltrix","Nyxwyrm","Terravex","Solarion","Abyssos"];
+  const e = ["🔥","❄️","⚡","🌑","🌿","☀️","🌊"];
+  const i = todayKey() % 7;
+  return {name:"Elder " + n[i], em:e[i], hp:90 + i*8, atk:8 + Math.floor(i/3), w:1, boss:true};
+}
+let armed = false;
+$("bossBtn").onclick = () => {
+  if (save.bossDay === todayKey()) return toast("You already faced today’s boss. Come back tomorrow!");
+  if (!armed) {
+    armed = true; setTimeout(() => armed = false, 5000);
+    return toast(bossToday().em + " " + bossToday().name + " awaits. ONE try per day. Tap Boss again to fight!");
+  }
+  armed = false; save.bossDay = todayKey(); persist(); startBattle(bossToday());
+};
+
+// ---------- 9. Leaderboard (shared scores) ----------
+let dbRef = null, userRef = null, myId = null, lastScore = -1, scoreTimer, boardOn = false;
+function myScore(){ return save.dragons.length*10 + save.dragons.reduce((a,d) => a + d.level*5, 0) + (save.bosses || 0)*50; }
+function scoreSoon(){ clearTimeout(scoreTimer); scoreTimer = setTimeout(syncScore, 1500); }
+async function syncScore(){
+  if (!dbRef || !myId) return;
+  const s = myScore(); if (s === lastScore) return;
+  try { await dbRef.collection("leaderboard").doc(myId).set({score:s, dragons:save.dragons.length, bosses:save.bosses || 0}); lastScore = s; } catch(e){}
+}
+(async () => {
+  try {
+    if (typeof claude === "undefined") return;
+    const db = await claude.use("db"), user = await claude.use("user");
+    if (!db || !user) return;
+    dbRef = db; userRef = user; myId = await user.id();
+    syncScore();
+    if (myId) watchPayouts();
+  } catch(e){}
+})();
+$("boardBtn").onclick = () => {
+  $("board").classList.add("on");
+  const el = $("boardList");
+  if (!dbRef || !myId) { el.innerHTML = "<p>The leaderboard works when you open this page signed in to Claude.</p>"; return; }
+  if (boardOn) return; boardOn = true;
+  el.innerHTML = "<p>Loading…</p>";
+  const t = setTimeout(() => { if (!el.querySelector(".card")) el.innerHTML = "<p>Couldn’t load scores right now.</p>"; }, 10000);
+  dbRef.collection("leaderboard").orderBy("score", "desc").limit(10).onSnapshot(async snap => {
+    clearTimeout(t);
+    const rows = snap.docs.map(d => Object.assign({id:d.id}, d.data()));
+    const ps = await userRef.profiles(rows.map(r => r.id));
+    el.innerHTML = rows.length ? "" : "<p>No scores yet. Catch a dragon!</p>";
+    rows.forEach((r, i) => {
+      const c = document.createElement("div"); c.className = "card";
+      const nm = (ps[r.id] && ps[r.id].name) || "Dragon tamer";
+      const em = document.createElement("div"); em.className = "em"; em.textContent = ["🥇","🥈","🥉"][i] || (i+1) + ".";
+      const inf = document.createElement("div"); inf.className = "info";
+      const b = document.createElement("b"); b.textContent = nm + (r.id === myId ? " (you)" : "");
+      const sm = document.createElement("small"); sm.textContent = " · " + r.score + " pts · " + r.dragons + " dragons · " + (r.bosses || 0) + " bosses";
+      inf.append(b, sm); c.append(em, inf); el.appendChild(c);
+    });
+  }, () => { el.innerHTML = "<p>Couldn’t load scores right now.</p>"; });
+};
+$("closeBoard").onclick = () => $("board").classList.remove("on");
+
+// ---------- 10. Evolution ----------
+const STAGES = ["Hatchling", "Drake", "Ancient"], FORMS = ["🐉", "🐲", "👑🐲"];
+function stageOf(d){ return d.level >= 6 ? 2 : d.level >= 3 ? 1 : 0; } // evolves at Lv 3 and Lv 6
+
+// ---------- 11. Weekly mega boss (one try per week) ----------
+function megaToday(){
+  const n = ["Worldeater","Skyrender","Doomwing","Stormlord","Magmaking","Frostqueen","Voidmother"];
+  const e = ["🌍","🌪️","💀","⛈️","🌋","🧊","🕳️"];
+  const i = Math.floor(todayKey() / 7) % 7;
+  return {name:"Mega " + n[i], em:e[i], hp:260, atk:12, w:1, boss:true, mega:true};
+}
+let armedM = false;
+$("megaBtn").onclick = () => {
+  const wk = Math.floor(todayKey() / 7);
+  if (save.megaWeek === wk) return toast("You already faced this week’s mega boss. It returns next week!");
+  if (!armedM) {
+    armedM = true; setTimeout(() => armedM = false, 5000);
+    const m = megaToday();
+    return toast(m.em + " " + m.name + " is a MEGA boss. ONE try per week. Tap again to fight!");
+  }
+  armedM = false; save.megaWeek = wk; persist(); startBattle(megaToday());
+};
+
+// ---------- 12. Real-world seed spots (GPS) ----------
+// The world is cut into ~55 m cells. About 1 in 10 cells hides a seed spot, the same for every player.
+// A spot gives a seed once, then regrows tomorrow. You must walk to it.
+const CELL = 0.0005;
+function hash(a, b){
+  let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function spotsNear(lat, lon, r){
+  r = r || 4;
+  const dens = vOn ? 0.3 : 0.10; // laptop explore mode has 3x more seed spots
+  const ci = Math.floor(lat / CELL), cj = Math.floor(lon / CELL), out = [];
+  for (let di = -r; di <= r; di++) for (let dj = -r; dj <= r; dj++) {
+    const i = ci + di, j = cj + dj;
+    if (hash(i, j) < dens) out.push({id:i + "_" + j, lat:(i + hash(j, i + 7)) * CELL, lon:(j + hash(i + 3, j)) * CELL});
+  }
+  return out;
+}
+function compass(c, s){
+  const a = Math.atan2(s.lon - c.longitude, s.lat - c.latitude);
+  return ["N","NE","E","SE","S","SW","W","NW"][((Math.round(a / (Math.PI/4)) % 8) + 8) % 8];
+}
+function spotUpdate(c){
+  const day = todayKey(); let best = null;
+  for (const s of spotsNear(c.latitude, c.longitude, Date.now() < (save.scanUntil || 0) ? 12 : (vOn ? 6 : 4))) {
+    if (save.spots[s.id] === day) continue;
+    s.d = metres(c, {latitude:s.lat, longitude:s.lon});
+    if (!best || s.d < best.d) best = s;
+  }
+  const r = $("radar");
+  if (!best) { r.textContent = "🧭 No seed spots close by. Keep exploring!"; return; }
+  if (best.d <= (vOn ? 40 : 20)) { r.textContent = "🌰 You’re at a seed spot!"; showSpotSeed(best.id); }
+  else r.textContent = "🧭 Nearest seed spot: " + (Math.round(best.d / 10) * 10) + " m " + compass(c, best);
+}
+function showSpotSeed(id){
+  if (world.querySelector('.seed[data-id="' + id + '"]')) return;
+  const b = document.createElement("button");
+  b.className = "thing seed"; b.dataset.id = id; b.textContent = "🌰";
+  b.onclick = () => {
+    b.remove(); save.spots[id] = todayKey();
+    const n = Math.random() < (vOn ? 0.3 : 0.15) ? 2 : 1; save.seeds += n;
+    sfx("seed"); persist(); updateHud();
+    toast("Found " + n + " seed" + (n > 1 ? "s" : "") + " at this spot! It regrows tomorrow.");
+    $("radar").textContent = "🧭 Looking for the next seed spot…";
+  };
+  place(b); setTimeout(() => b.remove(), 15000);
+}
+
+// ---------- 13. Dragon market (trading) ----------
+// Selling lists your dragon in the shared market. Buying pays the seller in seeds,
+// which land in their game the next time they open the page.
+function sellPrice(d){ return 2 + d.level*2 + stageOf(d); }
+function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+let busy = false;
+async function sellDragon(i){
+  if (!dbRef || !myId) return toast("Trading works when you open this page signed in to Claude.");
+  const d = save.dragons[i]; if (!d || busy) return; busy = true;
+  try {
+    await dbRef.collection("market").doc(newId()).set({seller:myId, dragon:d, ask:sellPrice(d), at:Date.now()});
+    save.dragons.splice(i, 1);
+    if (save.partner === i) save.partner = undefined; else if (save.partner > i) save.partner--;
+    persist(); updateHud(); drawDen();
+    toast(d.name + " is listed for " + sellPrice(d) + " seeds in the market.");
+  } catch(e){ toast("Couldn’t list it. Try again."); }
+  busy = false;
+}
+async function buyDragon(id){
+  if (busy) return; busy = true;
+  try {
+    const ref = dbRef.collection("market").doc(id), s = await ref.get();
+    if (!s.exists) return toast("Too late, it’s gone!");
+    const v = s.data();
+    if (save.seeds < v.ask) return toast("You need " + v.ask + " seeds.");
+    await ref.delete();
+    save.seeds -= v.ask; save.dragons.push(v.dragon); persist(); updateHud();
+    await dbRef.collection("payouts/" + v.seller + "/items").doc(id).set({seeds:v.ask});
+    toast("You bought " + v.dragon.name + "! " + v.dragon.em);
+  } catch(e){ toast("That trade didn’t go through."); }
+  busy = false;
+}
+async function takeBack(id){
+  if (busy) return; busy = true;
+  try {
+    const ref = dbRef.collection("market").doc(id), s = await ref.get();
+    if (!s.exists) return toast("It already sold! Your seeds are on the way.");
+    const v = s.data(); await ref.delete();
+    save.dragons.push(v.dragon); persist(); updateHud(); toast(v.dragon.name + " is back with you.");
+  } catch(e){ toast("Couldn’t take it back."); }
+  busy = false;
+}
+const paid = new Set();
+function watchPayouts(){
+  const col = dbRef.collection("payouts/" + myId + "/items");
+  col.onSnapshot(snap => snap.docs.forEach(async d => {
+    if (paid.has(d.id)) return; paid.add(d.id);
+    const v = d.data() || {};
+    try { await col.doc(d.id).delete(); } catch(e){ paid.delete(d.id); return; }
+    save.seeds += v.seeds || 0; persist(); updateHud();
+    toast("One of your dragons sold! +" + (v.seeds || 0) + " seeds");
+  }), () => {});
+}
+let marketOn = false;
+$("marketBtn").onclick = () => {
+  $("den").classList.remove("on"); $("market").classList.add("on");
+  const el = $("marketList");
+  if (!dbRef || !myId) { el.innerHTML = "<p>The market works when you open this page signed in to Claude.</p>"; return; }
+  if (marketOn) return; marketOn = true;
+  el.innerHTML = "<p>Loading…</p>";
+  const t = setTimeout(() => { if (!el.querySelector(".card")) el.innerHTML = "<p>Couldn’t load the market right now.</p>"; }, 10000);
+  dbRef.collection("market").orderBy("at", "desc").limit(20).onSnapshot(snap => {
+    clearTimeout(t);
+    const rows = snap.docs.map(d => Object.assign({id:d.id}, d.data()));
+    el.innerHTML = rows.length ? "" : "<p>No dragons for sale yet. Sell one from My dragons!</p>";
+    rows.forEach(r => {
+      const dr = r.dragon, c = document.createElement("div"); c.className = "card";
+      const em = document.createElement("div"); em.className = "em"; em.innerHTML = dragonSVG(dr.em, stageOf(dr), 84);
+      const inf = document.createElement("div"); inf.className = "info";
+      const b = document.createElement("b"); b.textContent = dr.name;
+      const sm = document.createElement("small"); sm.textContent = " · " + STAGES[stageOf(dr)] + " Lv " + dr.level;
+      inf.append(b, sm);
+      const btn = document.createElement("button"); btn.className = "btn";
+      if (r.seller === myId) { btn.textContent = "Take back"; btn.onclick = () => takeBack(r.id); }
+      else { btn.textContent = "Buy " + r.ask + "🌰"; btn.onclick = () => buyDragon(r.id); }
+      c.append(em, inf, btn); el.appendChild(c);
+    });
+  }, () => { el.innerHTML = "<p>Couldn’t load the market right now.</p>"; });
+};
+$("closeMarket").onclick = () => $("market").classList.remove("on");
+
+// ---------- 14. Dragon art (drawn with code) ----------
+const PAL = {};
+[["🔥","#e5451f","#7a1408","#ffb347"],["🌿","#3fa34d","#17491f","#c6f17a"],["❄️","#6cc7ee","#1c5a8a","#e8fbff"],["⚡","#f2c230","#6b4a00","#fff6a8"],["🌊","#2b7fd4","#0b2f66","#8fe3ff"],["🌑","#5b4a8a","#1a1230","#b794ff"],["☀️","#ffb020","#8a3a00","#fff1a8"],["🌍","#6b8f3a","#2d3b14","#e2c27a"],["🌪️","#8aa0b8","#34465c","#e0f0ff"],["💀","#d8d2c0","#4a4536","#ff5a5a"],["⛈️","#4a5a8a","#161d38","#77ddff"],["🌋","#c4361a","#2b0d08","#ff9a2e"],["🧊","#9fe0f5","#2a6a8a","#ffffff"],["🕳️","#3a2a5a","#0a0614","#c04cff"]].forEach(r => PAL[r[0].replace(/\uFE0F/g, '')] = [r[1], r[2], r[3]]);
+
+function dragonSVG(em, stage, px, flip){
+  const c = PAL[String(em).replace(/\uFE0F/g, '')] || ['#8a8a9a', '#2a2a3a', '#dddddd'];
+  const a = c[0], b = c[1], g = c[2], u = 'd' + Math.random().toString(36).slice(2, 7);
+  stage = stage > 2 ? 2 : stage < 0 ? 0 : (stage | 0);
+  const w = [28, 46, 60][stage], body = 'url(#' + u + 'b)', scales = 'url(#' + u + 's)';
+  const S = [102, 84], P = [[102 - w*1.4, 78 - w], [102 - w*0.6, 60 - w*1.3], [102 + w*0.3, 68 - w*1.1]];
+  const mid = (p, q) => [(p[0] + q[0]) / 2 * 0.8 + S[0] * 0.2, (p[1] + q[1]) / 2 * 0.8 + S[1] * 0.2 + 8];
+  const wing = 'M' + S + ' L' + P[0] + ' Q' + mid(P[0], P[1]) + ' ' + P[1] + ' Q' + mid(P[1], P[2]) + ' ' + P[2] + ' Q' + mid(P[2], [118, 86]) + ' 118,86 Z';
+  const bones = P.map(p => '<path d="M' + S + ' L' + p + '" stroke="' + b + '" stroke-width="2" fill="none"/>').join('');
+  let spikes = '';
+  if (stage > 0) for (let i = 0; i < 6; i++) {
+    const x = 76 + i*11, y = 100 - 30*Math.sqrt(Math.max(0, 1 - Math.pow((x - 105)/48, 2))) + 3, h = 8 + stage*4;
+    spikes += '<path d="M' + x + ' ' + y + ' l4 -' + h + ' l4 ' + h + 'z" fill="' + g + '" stroke="' + b + '" stroke-width=".8"/>';
+  }
+  const hn = d => '<path d="' + d + '" stroke="' + g + '" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  let horns = hn('M168 46 Q160 24 146 20');
+  if (stage > 0) horns += hn('M178 45 Q176 24 164 12');
+  if (stage > 1) horns += hn('M188 46 Q192 28 184 14') + hn('M158 50 Q146 36 130 36');
+  let s = '<svg viewBox="0 0 220 170" width="' + px + '" height="' + Math.round(px*170/220) + '" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">';
+  s += '<defs><radialGradient id="' + u + 'b" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="' + g + '"/><stop offset=".35" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></radialGradient>';
+  s += '<pattern id="' + u + 's" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 9 Q5 0 10 9" fill="none" stroke="' + b + '" stroke-opacity=".4" stroke-width="1.2"/></pattern>';
+  s += '<radialGradient id="' + u + 'a"><stop offset="0" stop-color="' + g + '" stop-opacity=".55"/><stop offset="1" stop-color="' + g + '" stop-opacity="0"/></radialGradient></defs>';
+  s += flip ? '<g transform="translate(220,0) scale(-1,1)">' : '<g>';
+  if (stage > 1) s += '<ellipse cx="110" cy="90" rx="108" ry="82" fill="url(#' + u + 'a)"/>';
+  s += '<path d="' + wing + '" transform="translate(16 6)" fill="' + b + '" opacity=".75"/>';
+  s += '<path d="M64 94 Q28 96 10 126 Q8 133 17 130 Q32 112 66 116 Z" fill="' + body + '"/><path d="M10 126 L1 114 L19 120 Z" fill="' + g + '"/>';
+  s += '<path d="M78 118 Q74 140 66 146 L84 146 Q92 138 94 120 Z" fill="' + body + '"/><path d="M120 118 Q118 140 112 146 L132 146 Q138 136 136 120 Z" fill="' + body + '"/>';
+  s += '<ellipse cx="105" cy="100" rx="48" ry="30" fill="' + body + '"/><ellipse cx="105" cy="100" rx="48" ry="30" fill="' + scales + '"/>';
+  s += '<ellipse cx="108" cy="116" rx="36" ry="13" fill="' + g + '" opacity=".3"/>' + spikes;
+  const neck = 'M132 90 Q158 80 160 58 L168 46 L196 50 Q208 58 200 70 Q190 78 176 76 Q166 102 140 120 Z';
+  s += '<path d="' + neck + '" fill="' + body + '"/><path d="' + neck + '" fill="' + scales + '"/>';
+  s += '<path d="M176 70 Q192 72 202 66" stroke="' + b + '" stroke-width="2" fill="none"/>' + horns;
+  s += '<circle cx="180" cy="58" r="8" fill="' + g + '" opacity=".35"/><circle cx="180" cy="58" r="4" fill="' + g + '"/><ellipse cx="181" cy="58" rx="1.2" ry="3.2" fill="#111"/><circle cx="201" cy="60" r="1.6" fill="' + b + '"/>';
+  s += '<path d="' + wing + '" fill="' + a + '" opacity=".92" stroke="' + b + '" stroke-width="1.5"/>' + bones;
+  return s + '</g></svg>';
+}
+$('hero').innerHTML = dragonSVG('🔥', 2, 250, false);
+
+// ---------- 15. Start menu, settings, intro sound ----------
+let started = false, resetArmed = false;
+function introSound(){
+  if (save.settings.sfx === false) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const t = ac.currentTime, len = Math.floor(ac.sampleRate * 1.6), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1) * (1 - i/len);
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = buf; f.type = 'lowpass'; f.Q.value = 6;
+    f.frequency.setValueAtTime(1200, t); f.frequency.exponentialRampToValueAtTime(150, t + 1.5);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + .15); g.gain.exponentialRampToValueAtTime(.001, t + 1.6);
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t);
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(40, t + 1.4);
+    og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.25, t + .2); og.gain.exponentialRampToValueAtTime(.001, t + 1.5);
+    o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t + 1.6);
+    [[392, 1.5], [494, 1.7], [587, 1.9], [784, 2.3]].forEach((n, i) => {
+      const oo = ac.createOscillator(), gg = ac.createGain();
+      oo.type = 'triangle'; oo.frequency.value = n[0];
+      gg.gain.setValueAtTime(.0001, t + n[1]); gg.gain.exponentialRampToValueAtTime(.18, t + n[1] + .03); gg.gain.exponentialRampToValueAtTime(.001, t + n[1] + (i === 3 ? .9 : .35));
+      oo.connect(gg); gg.connect(ac.destination); oo.start(t + n[1]); oo.stop(t + n[1] + 1);
+    });
+  } catch(e){}
+}
+$('playBtn').onclick = () => {
+  $('menu').classList.remove('on');
+  if (started) return;
+  started = true; introSound(); startAmbient();
+  if (save.settings.gps === false) startVirtual(); else startGPS();
+  if (save.settings.camera !== false) startCamera(); else $('startCam').style.display = 'none';
+};
+$('menuBtn').onclick = () => { $('playBtn').textContent = started ? '▶ RESUME' : '▶ PLAY'; $('menu').classList.add('on'); };
+$('setBtn').onclick = () => { renderSettings(); $('settings').classList.add('on'); };
+$('setBack').onclick = () => $('settings').classList.remove('on');
+function renderSettings(){
+  const s = save.settings, box = $('setBody'); box.innerHTML = '';
+  [['sfx', '🔊 Sound effects'], ['music', '🎵 Music'], ['shake', '📳 Screen shake'], ['camera', '📷 Camera'], ['gps', '📍 Real GPS (off = keyboard explore)'], ['mirror', '🪞 Mirror view'], ['lens', '🔍 AR lens effect']].forEach(r => {
+    const b = document.createElement('button'); b.className = 'btn alt big';
+    b.textContent = r[1] + ': ' + (s[r[0]] !== false ? 'ON' : 'OFF');
+    b.onclick = () => { s[r[0]] = !(s[r[0]] !== false); persist(); renderSettings(); applyModes(); };
+    box.appendChild(b);
+  });
+  const r = document.createElement('button'); r.className = 'btn big'; r.style.background = '#b3261e';
+  r.textContent = resetArmed ? 'Tap again to ERASE everything' : '🗑️ Reset progress';
+  r.onclick = () => {
+    if (!resetArmed) { resetArmed = true; setTimeout(() => { resetArmed = false; renderSettings(); }, 4000); return renderSettings(); }
+    try { localStorage.removeItem('dragonSave'); } catch(e){}
+    location.reload();
+  };
+  box.appendChild(r);
+}
+addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch(e){} startAmbient(); });
+addEventListener('click', e => { if (e.target.closest && e.target.closest('button.btn')) sfx('click'); });
+
+// ---------- 16. Intense battles ----------
+const TURN_MS = 6000; let tmLeft = TURN_MS, tmInt = null;
+function startTimer(){
+  stopTimer(); tmLeft = TURN_MS;
+  tmInt = setInterval(() => {
+    if ($('tame').style.display !== 'none' || down) { tmLeft = TURN_MS; $('tbar').style.width = '100%'; return; }
+    tmLeft -= 100; $('tbar').style.width = Math.max(tmLeft, 0) / TURN_MS * 100 + '%';
+    if (me.hp / me.max < 0.35 && tmLeft % 800 === 0) sfx('beat');
+    if (tmLeft <= 0) { tmLeft = TURN_MS; enemyTurn('⏱️ Too slow! ', false); }
+  }, 100);
+}
+function stopTimer(){ clearInterval(tmInt); tmInt = null; }
+function rumble(){
+  if (save.settings.shake === false) return;
+  const b = $('battle'); b.classList.remove('rumble'); void b.offsetWidth; b.classList.add('rumble');
+}
+let musOn = false, musGen = 0, mStep = 0;
+function startMusic(){ if (save.settings.music === false) return; musOn = true; musicTick(++musGen); }
+function stopMusic(){ musOn = false; musGen++; }
+function musicTick(gen){
+  if (!musOn || gen !== musGen) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49], f = notes[mStep++ % 8] * (curType && curType.boss ? 1.5 : 1), t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + .22);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .25);
+  } catch(e){}
+  const low = me && me.hp / me.max < 0.35;
+  setTimeout(() => musicTick(gen), (curType && curType.boss ? 260 : 360) * (low ? 0.7 : 1));
+}
+let wasOn = false, battles = 0;
+new MutationObserver(() => {
+  const on = $('battle').classList.contains('on');
+  if (on === wasOn) return; wasOn = on;
+  if (!on) {
+    stopTimer(); stopMusic(); $('danger').classList.remove('on');
+    if (started && ++battles % 3 === 0 && !save.noAds) setTimeout(() => showAd('inter'), 900);
+  }
+}).observe($('battle'), {attributes: true, attributeFilter: ['class']});
+addEventListener('keydown', e => {
+  if (!$('battle').classList.contains('on')) return;
+  const id = {a: 'atk', ' ': 'atk', g: 'guard', h: 'heal', t: 'tame', p: 'power', r: 'revive'}[e.key.toLowerCase()];
+  if (id && $(id).style.display !== 'none') { e.preventDefault(); $(id).click(); }
+});
+
+// ---------- 17. Ads (PLACEHOLDER: swap showAd for a real ad network) ----------
+const ADS = {enabled: true};
+function showAd(kind, done){
+  if (!ADS.enabled) { if (done) done(); return; }
+  const o = $('ad'), btn = $('adClose'); let n = kind === 'reward' ? 5 : 3;
+  $('adKind').textContent = kind === 'reward' ? 'Rewarded video' : 'Pop-up ad';
+  o.classList.add('on'); btn.disabled = true; btn.textContent = 'Wait ' + n + 's';
+  const t = setInterval(() => {
+    n--;
+    if (n > 0) btn.textContent = 'Wait ' + n + 's';
+    else { clearInterval(t); btn.disabled = false; btn.textContent = kind === 'reward' ? 'Claim reward 🎁' : 'Close ✕'; }
+  }, 1000);
+  btn.onclick = () => { o.classList.remove('on'); if (done) done(); };
+}
+
+// ---------- 18. Shop (IAP style, demo payments) ----------
+const IAP = {demo: true}; let pend = null;
+const PACKS = [
+  {id:'g1', name:'Pouch of Gems', gems:100, price:'$0.99', ic:'💎'},
+  {id:'g2', name:'Bag of Gems', gems:550, price:'$4.99', ic:'💰', tag:'POPULAR', hot:1},
+  {id:'g3', name:'Chest of Gems', gems:1200, price:'$9.99', ic:'🧰', tag:'BEST VALUE', hot:1},
+  {id:'g4', name:'Dragon Hoard', gems:3000, price:'$19.99', ic:'🐲', tag:'+50% BONUS'}
+];
+const SPECIAL = [
+  {id:'starter', name:'Starter Bundle', sub:'300 💎 + 5 🌰 + rare egg', price:'$1.99', ic:'🎁', tag:'ONE TIME', hot:1},
+  {id:'noads', name:'Remove Ads', sub:'No more pop-up ads', price:'$2.99', ic:'🚫'}
+];
+const SPEND = [
+  {id:'s3', name:'3 Seeds', cost:30, ic:'🌰'},
+  {id:'s10', name:'10 Seeds', cost:90, ic:'🌰', tag:'SAVE 10%'},
+  {id:'egg', name:'Dragon Egg', sub:'Rare or legendary!', cost:300, ic:'🥚', tag:'RARE+', hot:1},
+  {id:'scan', name:'Seed Scanner', sub:'3x radar range, 10 min', cost:15, ic:'📡'},
+  {id:'boss', name:'Boss Retry', sub:'Restore today’s boss try', cost:50, ic:'🐲'},
+  {id:'mega', name:'Mega Retry', sub:'Restore this week’s mega try', cost:120, ic:'👑'}
+];
+function giftLeft(){ return Math.max(0, (save.giftAt || 0) + 864e5 - Date.now()); } // daily gift: 24 hours after you claim it
+function fmtLeft(ms){ const m = Math.ceil(ms / 60000); return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
+setInterval(() => { if ($('shop').classList.contains('on')) renderShop(); }, 30000);
+function adsToday(){ return save.adDay === todayKey() ? (save.adCount || 0) : 0; }
+function owned(id){ return (id === 'starter' && save.starter) || (id === 'noads' && save.noAds); }
+function hatchEgg(){
+  const pool = TYPES.filter(t => t.w && t.w <= 3); let r = Math.random() * pool.reduce((a, t) => a + t.w, 0), t = pool[0];
+  for (const p of pool) { r -= p.w; if (r <= 0) { t = p; break; } }
+  const d = {name:t.name, em:t.em, level:1, xp:0}; save.dragons.push(d);
+  if (save.partner === undefined) save.partner = save.dragons.length - 1;
+  return d;
+}
+function renderShop(){
+  $('shopGems').textContent = save.gems;
+  const card = (it, btn) => '<div class="pk' + (it.hot ? ' hot' : '') + '">' + (it.tag ? '<span class="tag">' + it.tag + '</span>' : '') + '<div class="ic">' + it.ic + '</div><b>' + it.name + '</b>' + (it.sub ? '<small>' + it.sub + '</small>' : '') + btn + '</div>';
+  let h = '<h3 class="sh">🎁 Free</h3><div class="shopgrid">';
+  h += card({ic:'🎁', name:'Daily gift', sub:'+5 💎 and 1 🌰 every 24 hours'}, '<button class="buy" data-free="gift"' + (giftLeft() > 0 ? ' disabled' : '') + '>' + (giftLeft() > 0 ? 'Ready in ' + fmtLeft(giftLeft()) : 'Claim') + '</button>');
+  h += card({ic:'📺', name:'Watch an ad', sub:'+10 💎 (' + (5 - adsToday()) + ' left today)'}, '<button class="buy gem" data-free="ad"' + (adsToday() >= 5 ? ' disabled' : '') + '>Watch</button>') + '</div>';
+  h += '<h3 class="sh">💎 Gems</h3><div class="shopgrid">' + PACKS.map(p => card({ic:p.ic, name:p.name, sub:p.gems + ' 💎', tag:p.tag, hot:p.hot}, '<button class="buy" data-iap="' + p.id + '">' + p.price + '</button>')).join('') + '</div>';
+  h += '<h3 class="sh">⭐ Special offers</h3><div class="shopgrid">' + SPECIAL.map(p => card(p, '<button class="buy" data-iap="' + p.id + '"' + (owned(p.id) ? ' disabled' : '') + '>' + (owned(p.id) ? 'Owned ✓' : p.price) + '</button>')).join('') + '</div>';
+  h += '<h3 class="sh">🛍️ Spend gems</h3><div class="shopgrid">' + SPEND.map(p => card(p, '<button class="buy gem" data-spend="' + p.id + '">' + p.cost + ' 💎</button>')).join('') + '</div>';
+  $('shopBody').innerHTML = h;
+}
+$('shopBody').onclick = e => {
+  const f = e.target.closest('[data-free]'), i = e.target.closest('[data-iap]'), s = e.target.closest('[data-spend]');
+  if (f) freeItem(f.dataset.free); else if (i) askPurchase(i.dataset.iap); else if (s) spendGems(s.dataset.spend);
+};
+function freeItem(k){
+  if (k === 'gift') {
+    if (giftLeft() > 0) return toast('Your next gift is ready in ' + fmtLeft(giftLeft()) + '.');
+    save.giftAt = Date.now(); save.gems += 5; save.seeds += 1; sfx('coin'); persist(); updateHud(); renderShop(); toast('+5 💎 and +1 🌰');
+  } else if (k === 'ad') {
+    if (adsToday() >= 5) return;
+    showAd('reward', () => { const n = adsToday() + 1; save.adDay = todayKey(); save.adCount = n; save.gems += 10; sfx('coin'); persist(); updateHud(); renderShop(); toast('+10 💎'); });
+  }
+}
+function spendGems(id){
+  const it = SPEND.find(x => x.id === id); if (!it) return;
+  if (id === 'boss' && save.bossDay !== todayKey()) return toast('Today’s boss try is still available.');
+  if (id === 'mega' && save.megaWeek !== Math.floor(todayKey() / 7)) return toast('This week’s mega try is still available.');
+  if (save.gems < it.cost) return toast('Not enough gems. Get more below!');
+  save.gems -= it.cost;
+  if (id === 's3') save.seeds += 3; else if (id === 's10') save.seeds += 10;
+  else if (id === 'scan') { save.scanUntil = Date.now() + 600000; toast('📡 Scanner on for 10 minutes!'); }
+  else if (id === 'boss') { save.bossDay = 0; toast('Daily boss try restored!'); }
+  else if (id === 'mega') { save.megaWeek = -1; toast('Mega boss try restored!'); }
+  else { const d = hatchEgg(); toast('The egg hatched: a ' + d.name + '! ' + d.em); }
+  sfx('coin'); persist(); updateHud(); renderShop();
+}
+function askPurchase(id){
+  const it = PACKS.concat(SPECIAL).find(x => x.id === id); if (!it) return;
+  if (owned(id)) return toast('You already own this.');
+  pend = it; $('iapName').textContent = it.name; $('iapPrice').textContent = it.price;
+  $('iapNote').textContent = IAP.demo ? 'DEMO MODE: no real money is charged. Connect a payment provider to go live.' : '';
+  $('iap').classList.add('on');
+}
+$('iapNo').onclick = () => $('iap').classList.remove('on');
+$('iapOk').onclick = () => {
+  $('iap').classList.remove('on');
+  if (!pend) return;
+  if (!IAP.demo) return toast('Payments aren’t set up yet.');
+  const it = pend; pend = null;
+  if (it.gems) save.gems += it.gems;
+  if (it.id === 'starter') { save.starter = true; save.gems += 300; save.seeds += 5; hatchEgg(); }
+  if (it.id === 'noads') save.noAds = true;
+  sfx('coin'); persist(); updateHud(); renderShop(); toast('✅ Purchase complete: ' + it.name);
+};
+$('shopBtn').onclick = () => { renderShop(); $('shop').classList.add('on'); };
+$('closeShop').onclick = () => $('shop').classList.remove('on');
+
+// ---------- 19. Gem powers in battle ----------
+let down = false, revived = false;
+$('power').onclick = () => {
+  if (save.gems < 5) return toast('Not enough gems (5 💎).');
+  save.gems -= 5; persist(); updateHud();
+  const dmg = (4 + Math.floor(Math.random()*5) + myPower()) * 3;
+  foe.hp -= dmg; shake(); sfx('fire'); sfx('hit'); rumble();
+  if (foe.hp <= 0) { drawBattle(); return win(); }
+  enemyTurn('💎 POWER STRIKE for ' + dmg + '! ', false);
+};
+$('revive').onclick = () => {
+  if (save.gems < 20) return toast('Not enough gems (20 💎).');
+  save.gems -= 20; revived = true; down = false; me.hp = Math.ceil(me.max / 2); persist(); updateHud();
+  $('revive').style.display = 'none';
+  $('atk').style.display = $('guard').style.display = $('heal').style.display = $('power').style.display = '';
+  $('flee').textContent = 'Run away'; tmLeft = TURN_MS; drawBattle(); sfx('level');
+  $('log').textContent = '💎 Revived with half health!';
+};
+
+// ---------- 20. Explore without GPS or camera (laptops) ----------
+let vOn = false, vLast = 0, vTimer = null, seedTimer = null;
+function startVirtual(){
+  if (vOn) return; vOn = true;
+  if (!seedTimer) seedTimer = setInterval(() => { // explore mode: 1 free seed every 60 seconds
+    if (!vOn || $('menu').classList.contains('on')) return;
+    save.seeds++; sfx('seed'); persist(); updateHud(); toast('+1 🌰 explorer bonus');
+  }, 60000);
+  save.vpos = save.vpos || {latitude: 6.5244, longitude: 3.3792};
+  $('dpad').style.display = 'grid';
+  spotUpdate(save.vpos);
+  toast('Explore with arrow keys, WASD or the pad. Find seed spots!');
+}
+function vMove(dx, dy){
+  const now = Date.now(); if (now - vLast < 300) return; vLast = now;
+  const p = save.vpos, step = 0.00005; // about 5 m per step
+  p.latitude += dy * step; p.longitude += dx * step;
+  sessionWalked += 5.5; save.walked = (save.walked || 0) + 5.5;
+  if (sessionWalked >= nextDragon) { nextDragon += 100; spawnDragon(true); toast('A strong dragon sensed you nearby! 🐉'); }
+  sfx('step'); persist(); updateHud(); spotUpdate(p);
+}
+$('dpad').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  const d = b.dataset.d.split(',').map(Number);
+  vMove(d[0], d[1]); clearInterval(vTimer); vTimer = setInterval(() => vMove(d[0], d[1]), 350);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('dpad').addEventListener(ev, () => clearInterval(vTimer)));
+addEventListener('keydown', e => {
+  if (!vOn || document.querySelector('.sheet.on')) return;
+  const m = {arrowup:[0,1], w:[0,1], arrowdown:[0,-1], s:[0,-1], arrowleft:[-1,0], a:[-1,0], arrowright:[1,0], d:[1,0]}[e.key.toLowerCase()];
+  if (m) { e.preventDefault(); vMove(m[0], m[1]); }
+});
+$('noCamBtn').onclick = () => { save.settings.camera = false; save.settings.gps = false; persist(); $('playBtn').click(); };
+function applyModes(){
+  const s = save.settings;
+  $('lens').style.display = s.lens === false ? 'none' : ''; document.body.classList.toggle('nolens', s.lens === false);
+  const v = $('cam'), tr = v.srcObject && v.srcObject.getVideoTracks()[0];
+  if (tr) v.style.transform = (tr.getSettings().facingMode === 'environment' || s.mirror === false) ? '' : 'scaleX(-1)';
+  if (!started) return;
+  if (s.gps === false) startVirtual(); else { vOn = false; $('dpad').style.display = 'none'; startGPS(); }
+  if (s.camera !== false) { if (!$('cam').srcObject) startCamera(); }
+  else { const st = $('cam').srcObject; if (st) st.getTracks().forEach(t => t.stop()); $('cam').srcObject = null; $('startCam').style.display = 'none'; }
+}
+
+// ---------- 21. Background music while exploring ----------
+let ambOn = false, ambStep = 0;
+function startAmbient(){ if (ambOn || save.settings.music === false) return; ambOn = true; ambTick(); }
+function ambTick(){
+  if (save.settings.music === false) { ambOn = false; return; }
+  if (!$('battle').classList.contains('on')) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const sc = [261.6, 329.6, 392, 440, 523.3, 440, 392, 329.6], f = sc[ambStep % 8] * (Math.floor(ambStep / 8) % 2 ? 0.75 : 1), t = ac.currentTime;
+      ambStep++;
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.05, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .9);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1);
+      if (ambStep % 8 === 1) { const b = ac.createOscillator(), bg = ac.createGain(); b.type = 'triangle'; b.frequency.value = f / 4; bg.gain.setValueAtTime(.001, t); bg.gain.exponentialRampToValueAtTime(.06, t + .1); bg.gain.exponentialRampToValueAtTime(.001, t + 2.4); b.connect(bg); bg.connect(ac.destination); b.start(t); b.stop(t + 2.5); }
+    } catch(e){}
+  }
+  setTimeout(ambTick, 700);
+}
+
+// ---------- 22. Mirror effects ----------
+function reflect(art){ return '<div class="refl"><div>' + art + '</div></div>'; }
+addEventListener('pointerdown', e => { // water-ripple on every tap
+  if (save.settings.lens === false || (e.target.closest && e.target.closest('.sheet, #bar, #hud, #dpad'))) return;
+  const r = document.createElement('div'); r.className = 'ripple';
+  r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+  document.body.appendChild(r); setTimeout(() => r.remove(), 900);
+});
+function glare(x, y){ const l = $('lens'); l.style.setProperty('--gx', x + '%'); l.style.setProperty('--gy', y + '%'); }
+addEventListener('pointermove', e => glare(e.clientX / innerWidth * 100, e.clientY / innerHeight * 100));
+addEventListener('deviceorientation', e => { // on phones the glare follows how you tilt the device
+  if (e.gamma == null) return;
+  glare(Math.max(0, Math.min(100, 50 + e.gamma * 1.6)), Math.max(0, Math.min(100, 30 + (e.beta - 45) * 1.2)));
+});
+
+applyModes();
+updateHud();
+toast("Seeds are rare! Walk to real-world seed spots to find them.");
+</script>
+</body>
+</html>
